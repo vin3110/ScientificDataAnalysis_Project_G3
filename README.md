@@ -1,2 +1,3 @@
-# Scientific_Data_Analysis_Project
+# Scientific Data Analysis Project
+## Group 3
 
