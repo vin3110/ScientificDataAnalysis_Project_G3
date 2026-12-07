@@ -249,7 +249,10 @@ def main():
 
     vac_per_week(df_vac, year, "Partly")
     vac_per_week(df_vac, year, "Fully")
-    vac_per_week(df_vac, year, "Extra")
+
+    if year > 2021:
+        # Extra vaccinations started in 2022
+        vac_per_week(df_vac, year, "Extra")
 
     mun_per_week(df_mun, year, "Infections")
     mun_per_week(df_mun, year, "Deaths")
