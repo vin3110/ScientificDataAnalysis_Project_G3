@@ -1,5 +1,6 @@
 # Make sure to download https://data.rivm.nl/covid-19/COVID-19_vaccinatiegraad_per_gemeente_per_week_leeftijd.csv
 # and https://data.rivm.nl/covid-19/COVID-19_aantallen_gemeente_per_dag.csv
+# and https://data.rivm.nl/covid-19/COVID-19_aantallen_gemeente_per_dag_tm_03102021.csv
 # and put it in your data/ directory before running
 
 from pathlib import Path
@@ -8,7 +9,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 FILEPATH_VACCINES = "../data/COVID-19_vaccinatiegraad_per_gemeente_per_week_leeftijd.csv"
-FILEPATH_MUNICIPALITIES = "../data/COVID-19_aantallen_gemeente_per_dag.csv"
+FILEPATH_MUNICIPALITIES_UNTIL_03102021 = "../data/COVID-19_aantallen_gemeente_per_dag_tm_03102021.csv"
+FILEPATH_MUNICIPALITIES_FROM_04102021 = "../data/COVID-19_aantallen_gemeente_per_dag.csv"
 GRAPH_DIR = "../graphs/"
 
 def read_vac(year):
@@ -98,9 +100,13 @@ def read_mun(df_vac: pd.DataFrame, year):
     """
         df_vac (pd.Dataframe): Used to retrieve population of municipalities
     """
-    filepath = Path(FILEPATH_MUNICIPALITIES)
-    if not filepath.exists():
-        raise FileNotFoundError("Failed to find municipality data")
+    filepath_before = Path(FILEPATH_MUNICIPALITIES_UNTIL_03102021)
+    if not filepath_before.exists():
+        raise FileNotFoundError("Failed to find municipality data until 3-10-2021")
+
+    filepath_after = Path(FILEPATH_MUNICIPALITIES_FROM_04102021)
+    if not filepath_after.exists():
+        raise FileNotFoundError("Failed to find municipality data from 4-10-2021")
 
     cols_mun = [
         "Date_of_publication",
@@ -116,7 +122,10 @@ def read_mun(df_vac: pd.DataFrame, year):
         "Deceased": "int"
     }
 
-    df = pd.read_csv(filepath, sep=";", usecols=cols_mun, dtype=dtypes, parse_dates=["Date_of_publication"])
+    df_before = pd.read_csv(filepath_before, sep=";", usecols=cols_mun, dtype=dtypes, parse_dates=["Date_of_publication"])
+    df_after = pd.read_csv(filepath_after, sep=";", usecols=cols_mun, dtype=dtypes, parse_dates=["Date_of_publication"])
+
+    df = pd.concat([df_before, df_after], ignore_index=True).reset_index()
 
     # Select year
     df = df[df["Date_of_publication"].dt.year == year]
@@ -222,7 +231,10 @@ def mun_per_week(df: pd.DataFrame, year, col: str):
     plt.show()
 
 
-def mun_per_vaccinations(df: pd.DataFrame, year, col: str):
+def mun_per_vaccinations(df: pd.DataFrame, year, col: str, cutoff_date: pd.Period | None = None):
+    if cutoff_date:
+        df = df[df["Date"] <= cutoff_date]
+
     valid = {"Infections", "Deaths"}
     if col not in valid:
         raise ValueError(col)
@@ -247,18 +259,20 @@ def main():
     df_mun = read_mun(df_vac, year)
     df_all = merge_vac_mun(df_vac, df_mun)
 
-    vac_per_week(df_vac, year, "Partly")
-    vac_per_week(df_vac, year, "Fully")
+    # vac_per_week(df_vac, year, "Partly")
+    # vac_per_week(df_vac, year, "Fully")
 
-    if year > 2021:
+    # if year > 2021:
         # Extra vaccinations started in 2022
-        vac_per_week(df_vac, year, "Extra")
+        # vac_per_week(df_vac, year, "Extra")
 
-    mun_per_week(df_mun, year, "Infections")
-    mun_per_week(df_mun, year, "Deaths")
+    # mun_per_week(df_mun, year, "Infections")
+    # mun_per_week(df_mun, year, "Deaths")
+
+    cutoff_date = pd.Period("2021-07-01", freq="W")
 
     mun_per_vaccinations(df_all, year, "Infections")
-    mun_per_vaccinations(df_all, year, "Deaths")
+    mun_per_vaccinations(df_all, year, "Deaths", cutoff_date)
 
 
 if __name__ == "__main__":
