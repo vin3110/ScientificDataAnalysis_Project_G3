@@ -231,9 +231,10 @@ def mun_per_week(df: pd.DataFrame, year, col: str):
     plt.show()
 
 
-def mun_per_vaccinations(df: pd.DataFrame, year, col: str, cutoff_date: pd.Period | None = None):
-    if cutoff_date:
-        df = df[df["Date"] <= cutoff_date]
+def mun_per_vaccinations(df: pd.DataFrame, col: str):
+    # Only views first half of 2021 because the most vaccinations were in that time period
+    cutoff_date = pd.Period("2021-07-01", freq="W")
+    df = df[df["Date"] <= cutoff_date]
 
     valid = {"Infections", "Deaths"}
     if col not in valid:
@@ -247,8 +248,8 @@ def mun_per_vaccinations(df: pd.DataFrame, year, col: str, cutoff_date: pd.Perio
 
     plt.xlabel("Vaccinated population (%)")
     plt.ylabel(col + " per 100,000 inhabitants")
-    plt.title(col + " per vaccinations in " + str(year))
-    plt.savefig(GRAPH_DIR + f"{col.lower()}_per_vaccinations_{year}.png")
+    plt.title(col + " per vaccinations in first half 2021")
+    plt.savefig(GRAPH_DIR + f"{col.lower()}_per_vaccinations_2021.png")
     plt.show()
 
 
@@ -269,10 +270,8 @@ def main():
     mun_per_week(df_mun, year, "Infections")
     mun_per_week(df_mun, year, "Deaths")
 
-    cutoff_date = pd.Period("2021-07-01", freq="W")
-
-    mun_per_vaccinations(df_all, year, "Infections", cutoff_date)
-    mun_per_vaccinations(df_all, year, "Deaths", cutoff_date)
+    mun_per_vaccinations(df_all, "Infections")
+    mun_per_vaccinations(df_all, "Deaths")
 
 
 if __name__ == "__main__":
