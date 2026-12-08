@@ -259,19 +259,19 @@ def main():
     df_mun = read_mun(df_vac, year)
     df_all = merge_vac_mun(df_vac, df_mun)
 
-    # vac_per_week(df_vac, year, "Partly")
-    # vac_per_week(df_vac, year, "Fully")
+    vac_per_week(df_vac, year, "Partly")
+    vac_per_week(df_vac, year, "Fully")
 
-    # if year > 2021:
+    if year > 2021:
         # Extra vaccinations started in 2022
-        # vac_per_week(df_vac, year, "Extra")
+        vac_per_week(df_vac, year, "Extra")
 
-    # mun_per_week(df_mun, year, "Infections")
-    # mun_per_week(df_mun, year, "Deaths")
+    mun_per_week(df_mun, year, "Infections")
+    mun_per_week(df_mun, year, "Deaths")
 
     cutoff_date = pd.Period("2021-07-01", freq="W")
 
-    mun_per_vaccinations(df_all, year, "Infections")
+    mun_per_vaccinations(df_all, year, "Infections", cutoff_date)
     mun_per_vaccinations(df_all, year, "Deaths", cutoff_date)
 
 
