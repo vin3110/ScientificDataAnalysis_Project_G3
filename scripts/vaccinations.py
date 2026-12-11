@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
 
 FILEPATH_VACCINES = "../data/COVID-19_vaccinatiegraad_per_gemeente_per_week_leeftijd.csv"
 FILEPATH_MUNICIPALITIES_UNTIL_03102021 = "../data/COVID-19_aantallen_gemeente_per_dag_tm_03102021.csv"
@@ -93,6 +94,9 @@ def read_vac(year):
     for col in percent_cols:
         df[col] = df[col] / df["Population"] * 100
 
+    # Drop NaN rows for regression
+    df = df.dropna()
+
     return df
 
 
@@ -174,6 +178,9 @@ def read_mun(df_vac: pd.DataFrame, year):
         df["Deceased"] / df["Population"] * 100000
     )
 
+    # Drop NaN rows for regression
+    df = df.dropna()
+
     return df
 
 
@@ -231,34 +238,115 @@ def mun_per_week(df: pd.DataFrame, year, col: str):
     plt.show()
 
 
-def mun_per_vaccinations(df: pd.DataFrame, col: str):
-    # Only views first half of 2021 because the most vaccinations were in that time period
-    cutoff_date = pd.Period("2021-07-01", freq="W")
-    df = df[df["Date"] <= cutoff_date]
-
+def mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None):
     valid = {"Infections", "Deaths"}
     if col not in valid:
         raise ValueError(col)
 
+    first = True
     for municipality, group in df.groupby("Region_name"):
         plt.scatter(
             group["Partly_vaccinated"],
-            group[col + "_per_100k"]
+            group[col + "_per_100k"],
+            color="tab:blue",
+            alpha=0.5,
+            label="Municipalities" if first else None
         )
+        first = False
+
+    if regr is not None:
+        coef, intercept = regr
+        xs = np.linspace(5, 95, 10)
+        ys = coef*xs + intercept
+        plt.plot(xs, ys, label="Linear regression model", color="black")
 
     plt.xlabel("Vaccinated population (%)")
     plt.ylabel(col + " per 100,000 inhabitants")
     plt.title(col + " per vaccinations in first half 2021")
+    plt.legend()
     plt.savefig(GRAPH_DIR + f"{col.lower()}_per_vaccinations_2021.png")
     plt.show()
 
 
+def correlations(df: pd.DataFrame):
+    infections = df[["Partly_vaccinated", "Infections_per_100k"]].corr().loc["Infections_per_100k", "Partly_vaccinated"]
+    deaths = df[["Partly_vaccinated", "Deaths_per_100k"]].corr().loc["Deaths_per_100k", "Partly_vaccinated"]
+
+    return infections, deaths
+
+
+def correlation_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int):
+    groups = [g for _, g in df.groupby("Region_name")]
+    n = len(groups)
+
+    corrs = np.empty((B, 2))
+
+    for i in range(B):
+        indices = rng.integers(0, n, size=n)
+
+        resample = pd.concat(
+            [groups[j] for j in indices],
+            ignore_index=True
+        )
+
+        corr = resample[
+            ["Partly_vaccinated", "Infections_per_100k", "Deaths_per_100k"]
+        ].corr()
+
+        corrs[i] = [
+            corr.loc["Infections_per_100k", "Partly_vaccinated"],
+            corr.loc["Deaths_per_100k", "Partly_vaccinated"]
+        ]
+
+    return np.quantile(corrs, [0.025, 0.975], axis=0)
+
+
+def regression(df: pd.DataFrame, col: str):
+    reg = LinearRegression().fit(df[["Partly_vaccinated"]], df[col + "_per_100k"])
+    return *reg.coef_, reg.intercept_
+
+
+def regression_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int):
+    groups = [g for _, g in df.groupby("Region_name")]
+    n = len(groups)
+
+    regs_infs = np.empty((B, 2))
+    regs_deaths = np.empty((B, 2))
+
+    for i in range(B):
+        indices = rng.integers(0, n, size=n)
+
+        resample = pd.concat(
+            [groups[j] for j in indices],
+            ignore_index=True
+        )
+
+        reg_infs = LinearRegression().fit(resample[["Partly_vaccinated"]], resample["Infections_per_100k"])
+        reg_deaths = LinearRegression().fit(resample[["Partly_vaccinated"]], resample["Deaths_per_100k"])
+
+
+        regs_infs[i] = [
+            *reg_infs.coef_,
+            reg_infs.intercept_
+        ]
+
+        regs_deaths[i] = [
+            *reg_deaths.coef_,
+            reg_deaths.intercept_
+        ]
+
+    return np.quantile(regs_infs, [0.025, 0.975], axis=0), np.quantile(regs_deaths, [0.025, 0.975], axis=0)
+
+
 def main():
+    rng = np.random.default_rng(1284)
     year = 2021
 
     df_vac = read_vac(year)
     df_mun = read_mun(df_vac, year)
     df_all = merge_vac_mun(df_vac, df_mun)
+
+    print("Finished reading data")
 
     vac_per_week(df_vac, year, "Partly")
     vac_per_week(df_vac, year, "Fully")
@@ -270,8 +358,44 @@ def main():
     mun_per_week(df_mun, year, "Infections")
     mun_per_week(df_mun, year, "Deaths")
 
-    mun_per_vaccinations(df_all, "Infections")
-    mun_per_vaccinations(df_all, "Deaths")
+    # Only views first half of 2021 because the most vaccinations were in that time period
+    cutoff_date = pd.Period("2021-07-01", freq="W")
+    df_all = df_all[df_all["Date"] <= cutoff_date]
+
+    pearson_infections, pearson_deaths = correlations(df_all)
+    ci = correlation_bootstrap(df_all, rng, 100)
+
+    print("Infections correlation:", round(pearson_infections, 3))
+    print("Infections correlation 95% CI:")
+    print(f"[{ci[0, 0]:.3f}, {ci[1, 0]:.3f}]")
+
+    print("Deaths correlation:", round(pearson_deaths, 3))
+    print("Deaths correlation 95% CI:")
+    print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]")
+
+
+    coef, intercept = regression(df_all, "Infections")
+    ci_infs, ci_deaths = regression_bootstrap(df_all, rng, 100)
+
+    print("Infections LRM parameters:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}")
+    print("Infections slope 95% CI:")
+    print(f"[{ci_infs[0, 0]:.3f}, {ci_infs[1, 0]:.3f}]")
+    print("Infections intercept 95% CI:")
+    print(f"[{ci_infs[0, 1]:.3f}, {ci_infs[1, 1]:.3f}]")
+    mun_per_vaccinations(df_all, "Infections", (coef, intercept))
+
+
+    coef, intercept = regression(df_all, "Deaths")
+    print("Deaths LRM parameters:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}")
+    print("Deaths slope 95% CI:")
+    print(f"[{ci_deaths[0, 0]:.3f}, {ci_deaths[1, 0]:.3f}]")
+    print("Deaths intercept 95% CI:")
+    print(f"[{ci_deaths[0, 1]:.3f}, {ci_deaths[1, 1]:.3f}]")
+    mun_per_vaccinations(df_all, "Deaths", (coef, intercept))
 
 
 if __name__ == "__main__":
