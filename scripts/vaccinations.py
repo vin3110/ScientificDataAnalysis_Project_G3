@@ -94,7 +94,7 @@ def read_vac(year):
     for col in percent_cols:
         df[col] = df[col] / df["Population"] * 100
 
-    # Drop NaN rows for regression
+    # Drop NaN rows
     df = df.dropna()
 
     return df
@@ -178,7 +178,7 @@ def read_mun(df_vac: pd.DataFrame, year):
         df["Deceased"] / df["Population"] * 100000
     )
 
-    # Drop NaN rows for regression
+    # Drop NaN rows
     df = df.dropna()
 
     return df
@@ -238,7 +238,7 @@ def mun_per_week(df: pd.DataFrame, year, col: str):
     plt.show()
 
 
-def mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None):
+def mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None, ci=None):
     valid = {"Infections", "Deaths"}
     if col not in valid:
         raise ValueError(col)
@@ -255,10 +255,24 @@ def mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None):
         first = False
 
     if regr is not None:
-        coef, intercept = regr
-        xs = np.linspace(5, 95, 10)
-        ys = coef*xs + intercept
-        plt.plot(xs, ys, label="Linear regression model", color="black")
+        slope, intercept = regr
+        min_vac = df["Partly_vaccinated"].min()
+        max_vac = df["Partly_vaccinated"].max()
+        xs = np.linspace(min_vac, max_vac, 10)
+        ys = slope*xs + intercept
+        plt.plot(xs, ys, label="Linear regression model", color="tab:red")
+
+        if ci is not None:
+            lower_slope = ci[0, 0]
+            lower_intercept = ci[0, 1]
+            ys1 = lower_slope*xs + lower_intercept
+
+            upper_slope = ci[1, 0]
+            upper_intercept = ci[1, 1]
+            ys2 = upper_slope*xs + upper_intercept
+
+            plt.fill_between(xs, ys1, ys2, label="95% CI", color="tab:red", alpha=0.5)
+
 
     plt.xlabel("Vaccinated population (%)")
     plt.ylabel(col + " per 100,000 inhabitants")
@@ -346,7 +360,7 @@ def main():
     df_mun = read_mun(df_vac, year)
     df_all = merge_vac_mun(df_vac, df_mun)
 
-    print("Finished reading data")
+    print("Finished reading data\n")
 
     vac_per_week(df_vac, year, "Partly")
     vac_per_week(df_vac, year, "Fully")
@@ -371,7 +385,7 @@ def main():
 
     print("Deaths correlation:", round(pearson_deaths, 3))
     print("Deaths correlation 95% CI:")
-    print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]")
+    print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]\n")
 
 
     coef, intercept = regression(df_all, "Infections")
@@ -383,8 +397,8 @@ def main():
     print("Infections slope 95% CI:")
     print(f"[{ci_infs[0, 0]:.3f}, {ci_infs[1, 0]:.3f}]")
     print("Infections intercept 95% CI:")
-    print(f"[{ci_infs[0, 1]:.3f}, {ci_infs[1, 1]:.3f}]")
-    mun_per_vaccinations(df_all, "Infections", (coef, intercept))
+    print(f"[{ci_infs[0, 1]:.3f}, {ci_infs[1, 1]:.3f}]\n")
+    mun_per_vaccinations(df_all, "Infections", (coef, intercept), ci_infs)
 
 
     coef, intercept = regression(df_all, "Deaths")
@@ -395,7 +409,7 @@ def main():
     print(f"[{ci_deaths[0, 0]:.3f}, {ci_deaths[1, 0]:.3f}]")
     print("Deaths intercept 95% CI:")
     print(f"[{ci_deaths[0, 1]:.3f}, {ci_deaths[1, 1]:.3f}]")
-    mun_per_vaccinations(df_all, "Deaths", (coef, intercept))
+    mun_per_vaccinations(df_all, "Deaths", (coef, intercept), ci_deaths)
 
 
 if __name__ == "__main__":
