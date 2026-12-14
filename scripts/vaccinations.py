@@ -276,7 +276,7 @@ def mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None, ci=None):
 
     plt.xlabel("Vaccinated population (%)")
     plt.ylabel(col + " per 100,000 inhabitants")
-    plt.title(col + " per vaccinations in first half 2021")
+    plt.title(col + " vs. vaccinations in first half 2021")
     plt.legend()
     plt.savefig(GRAPH_DIR + f"vaccinations/{col.lower()}_per_vaccinations_2021.png")
     plt.show()
@@ -352,9 +352,107 @@ def regression_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int):
     return np.quantile(regs_infs, [0.025, 0.975], axis=0), np.quantile(regs_deaths, [0.025, 0.975], axis=0)
 
 
+def cum_mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None, ci=None):
+    valid = {"Infections", "Deaths"}
+    if col not in valid:
+        raise ValueError(col)
+
+    plt.scatter(
+        df["Partly_vaccinated"],
+        df[col + "_per_100k"],
+        color="tab:blue",
+        alpha=0.5,
+        label="Municipalities"
+    )
+
+
+    if regr is not None:
+        slope, intercept = regr
+        min_vac = df["Partly_vaccinated"].min()
+        max_vac = df["Partly_vaccinated"].max()
+        xs = np.linspace(min_vac, max_vac, 10)
+        ys = slope*xs + intercept
+        plt.plot(xs, ys, label="Linear regression model", color="tab:red")
+
+        if ci is not None:
+            lower_slope = ci[0, 0]
+            lower_intercept = ci[0, 1]
+            ys1 = lower_slope*xs + lower_intercept
+
+            upper_slope = ci[1, 0]
+            upper_intercept = ci[1, 1]
+            ys2 = upper_slope*xs + upper_intercept
+
+            plt.fill_between(xs, ys1, ys2, label="95% CI", color="tab:red", alpha=0.5)
+
+
+    plt.xlabel("Mean vaccinated population (%)")
+    plt.ylabel(col + " per 100,000 inhabitants")
+    plt.title(col + " vs. mean vaccinations in first half 2021")
+    plt.legend()
+    plt.savefig(GRAPH_DIR + f"vaccinations/cum_{col.lower()}_per_mean_vaccinations_2021.png")
+    plt.show()
+
+
+def cum_correlation_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int):
+    n = len(df)
+    corrs = np.empty((B, 2))
+
+    for i in range(B):
+        indices = rng.integers(0, n, size=n)
+        resample = df.iloc[indices]
+
+        corr = resample[
+            ["Partly_vaccinated", "Infections_per_100k", "Deaths_per_100k"]
+        ].corr()
+
+        corrs[i] = [
+            corr.loc["Infections_per_100k", "Partly_vaccinated"],
+            corr.loc["Deaths_per_100k", "Partly_vaccinated"]
+        ]
+
+    return np.quantile(corrs, [0.025, 0.975], axis=0)
+
+
+def cum_regression_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int):
+    n = len(df)
+
+    regs_infs = np.empty((B, 2))
+    regs_deaths = np.empty((B, 2))
+
+    for i in range(B):
+        indices = rng.integers(0, n, size=n)
+        resample = df.iloc[indices]
+
+        reg_infs = LinearRegression().fit(
+            resample[["Partly_vaccinated"]],
+            resample["Infections_per_100k"]
+        )
+
+        reg_deaths = LinearRegression().fit(
+            resample[["Partly_vaccinated"]],
+            resample["Deaths_per_100k"]
+        )
+
+        regs_infs[i] = [
+            reg_infs.coef_[0],
+            reg_infs.intercept_
+        ]
+
+        regs_deaths[i] = [
+            reg_deaths.coef_[0],
+            reg_deaths.intercept_
+        ]
+
+    ci_infs = np.quantile(regs_infs, [0.025, 0.975], axis=0)
+    ci_deaths = np.quantile(regs_deaths, [0.025, 0.975], axis=0)
+
+    return ci_infs, ci_deaths
+
+
 def main():
     rng = np.random.default_rng(1284)
-    year = 2022
+    year = 2021
 
     df_vac = read_vac(year)
     df_mun = read_mun(df_vac, year)
@@ -378,6 +476,7 @@ def main():
     cutoff_date = pd.Period("2021-07-01", freq="W")
     df_all = df_all[df_all["Date"] <= cutoff_date]
 
+    # Correlation coefficients
     pearson_infections, pearson_deaths = correlations(df_all)
     ci = correlation_bootstrap(df_all, rng, 100)
 
@@ -389,7 +488,7 @@ def main():
     print("Deaths correlation 95% CI:")
     print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]\n")
 
-
+    # Infections plot and regression model
     coef, intercept = regression(df_all, "Infections")
     ci_infs, ci_deaths = regression_bootstrap(df_all, rng, 100)
 
@@ -402,7 +501,7 @@ def main():
     print(f"[{ci_infs[0, 1]:.3f}, {ci_infs[1, 1]:.3f}]\n")
     mun_per_vaccinations(df_all, "Infections", (coef, intercept), ci_infs)
 
-
+    # Deaths plot and regression model
     coef, intercept = regression(df_all, "Deaths")
     print("Deaths LRM parameters:")
     print(f"slope: {coef:.3f}")
@@ -410,9 +509,55 @@ def main():
     print("Deaths slope 95% CI:")
     print(f"[{ci_deaths[0, 0]:.3f}, {ci_deaths[1, 0]:.3f}]")
     print("Deaths intercept 95% CI:")
-    print(f"[{ci_deaths[0, 1]:.3f}, {ci_deaths[1, 1]:.3f}]")
+    print(f"[{ci_deaths[0, 1]:.3f}, {ci_deaths[1, 1]:.3f}]\n")
     mun_per_vaccinations(df_all, "Deaths", (coef, intercept), ci_deaths)
 
+
+    # Aggregate weeks
+    df_all = (
+        df_all.groupby("Region_name", as_index=False)
+        .agg({
+            "Partly_vaccinated": "mean",
+            "Infections_per_100k": "sum",
+            "Deaths_per_100k": "sum"
+        })
+    )
+
+    # Correlation coefficients
+    pearson_infections, pearson_deaths = correlations(df_all)
+    ci = cum_correlation_bootstrap(df_all, rng, 100)
+
+    print("Cumulated infections correlation:", round(pearson_infections, 3))
+    print("Cumulated infections correlation 95% CI:")
+    print(f"[{ci[0, 0]:.3f}, {ci[1, 0]:.3f}]")
+
+    print("Cumulated deaths correlation:", round(pearson_deaths, 3))
+    print("Cumulated deaths correlation 95% CI:")
+    print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]\n")
+
+    # Infections plot and regression model
+    coef, intercept = regression(df_all, "Infections")
+    ci_infs, ci_deaths = cum_regression_bootstrap(df_all, rng, 1000)
+
+    print("Infections LRM parameters:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}")
+    print("Infections slope 95% CI:")
+    print(f"[{ci_infs[0, 0]:.3f}, {ci_infs[1, 0]:.3f}]")
+    print("Infections intercept 95% CI:")
+    print(f"[{ci_infs[0, 1]:.3f}, {ci_infs[1, 1]:.3f}]\n")
+    cum_mun_per_vaccinations(df_all, "Infections", (coef, intercept), ci_infs)
+
+    # Deaths plot and regression model
+    coef, intercept = regression(df_all, "Deaths")
+    print("Deaths LRM parameters:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}")
+    print("Deaths slope 95% CI:")
+    print(f"[{ci_deaths[0, 0]:.3f}, {ci_deaths[1, 0]:.3f}]")
+    print("Deaths intercept 95% CI:")
+    print(f"[{ci_deaths[0, 1]:.3f}, {ci_deaths[1, 1]:.3f}]\n")
+    cum_mun_per_vaccinations(df_all, "Deaths", (coef, intercept), ci_deaths)
 
 if __name__ == "__main__":
     main()
