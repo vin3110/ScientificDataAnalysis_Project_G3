@@ -184,3 +184,5 @@ cython_debug/
 
 # Data
 *.csv
+scripts/data_sha256.json
+scripts/download_data.py
