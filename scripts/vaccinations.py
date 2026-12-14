@@ -12,7 +12,7 @@ from sklearn.linear_model import LinearRegression
 FILEPATH_VACCINES = "../data/COVID-19_vaccinatiegraad_per_gemeente_per_week_leeftijd.csv"
 FILEPATH_MUNICIPALITIES_UNTIL_03102021 = "../data/COVID-19_aantallen_gemeente_per_dag_tm_03102021.csv"
 FILEPATH_MUNICIPALITIES_FROM_04102021 = "../data/COVID-19_aantallen_gemeente_per_dag.csv"
-GRAPH_DIR = "../graphs/vaccinations/"
+GRAPH_DIR = "../graphs/"
 
 def read_vac(year):
     filepath = Path(FILEPATH_VACCINES)
@@ -216,7 +216,7 @@ def vac_per_week(df: pd.DataFrame, year, col: str):
     plt.xlabel("Week")
     plt.ylabel("Vaccinated population (%)")
     plt.title(col + " vaccinated per municipality in " + str(year))
-    plt.savefig(GRAPH_DIR + f"{col.lower()}_vaccinated_per_week_{year}.png")
+    plt.savefig(GRAPH_DIR + f"vaccinations/{col.lower()}_vaccinated_per_week_{year}.png")
     plt.show()
 
 
@@ -278,7 +278,7 @@ def mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None, ci=None):
     plt.ylabel(col + " per 100,000 inhabitants")
     plt.title(col + " per vaccinations in first half 2021")
     plt.legend()
-    plt.savefig(GRAPH_DIR + f"{col.lower()}_per_vaccinations_2021.png")
+    plt.savefig(GRAPH_DIR + f"vaccinations/{col.lower()}_per_vaccinations_2021.png")
     plt.show()
 
 
@@ -354,7 +354,7 @@ def regression_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int):
 
 def main():
     rng = np.random.default_rng(1284)
-    year = 2021
+    year = 2022
 
     df_vac = read_vac(year)
     df_mun = read_mun(df_vac, year)
@@ -372,6 +372,8 @@ def main():
     mun_per_week(df_mun, year, "Infections")
     mun_per_week(df_mun, year, "Deaths")
 
+    if year > 2021:
+        exit()
     # Only views first half of 2021 because the most vaccinations were in that time period
     cutoff_date = pd.Period("2021-07-01", freq="W")
     df_all = df_all[df_all["Date"] <= cutoff_date]
