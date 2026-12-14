@@ -16,6 +16,9 @@ from data_processing import (
 )
 
 
+PATH = "../../graphs/population_density/"
+
+
 def main(year=2022):
     # Load data.
     municipalities = load_municipalities()
@@ -83,7 +86,7 @@ def main(year=2022):
     plt.title(f"Population density vs. infection rate ({year})")
     plt.legend()
     plt.tight_layout()
-    plt.savefig(f"figures/correlation_{year}.png", dpi=300)
+    plt.savefig(PATH + f"correlation_{year}.png", dpi=300)
     plt.show()
 
 

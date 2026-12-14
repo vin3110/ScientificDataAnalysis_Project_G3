@@ -17,6 +17,9 @@ from data_processing import (
 )
 
 
+PATH = "../../graphs/population_density/"
+
+
 def main(year=2022):
     # Load data.
     municipalities = load_municipalities()
@@ -85,7 +88,7 @@ def main(year=2022):
     ax.set_title(f"Pearson correlation per province ({year})")
 
     fig.tight_layout()
-    fig.savefig(f"figures/pearson_provinces_{year}.png", dpi=300)
+    fig.savefig(PATH + f"pearson_provinces_{year}.png", dpi=300)
     plt.show()
 
 
