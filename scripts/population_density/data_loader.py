@@ -16,14 +16,17 @@ MONTHS = [
 ]
 
 
+PATH = "../../data/"
+
+
 def load_municipalities():
-    df = pd.read_csv("data/gemeenten.csv", sep=";")
+    df = pd.read_csv(PATH + "gemeenten.csv", sep=";")
 
     return df["Gemeentenaam"].str.strip().dropna().unique()
 
 
 def load_population_density(year):
-    df = pd.read_csv("data/bevolkingsdichtheid.csv", sep=";")
+    df = pd.read_csv(PATH + "bevolkingsdichtheid.csv", sep=";")
 
     column = (
         "Bevolking/Bevolkingssamenstelling op 1 januari/"
@@ -45,7 +48,7 @@ def load_population(year, month=1):
     if not 1 <= month <= 12:
         raise ValueError("Month must be between 1 and 12")
 
-    df = pd.read_csv("data/bevolking.csv", sep=";")
+    df = pd.read_csv(PATH + "bevolking.csv", sep=";")
 
     column = "Bevolking aan het begin van de periode (aantal)"
     period = f"{year} {MONTHS[month - 1]}"
@@ -65,8 +68,8 @@ def load_infections(year, month=None):
     if month is not None and not 1 <= month <= 12:
         raise ValueError("Month must be between 1 and 12")
 
-    df1 = pd.read_csv("data/besmettingen_03102021.csv", sep=";")
-    df2 = pd.read_csv("data/besmettingen.csv", sep=";")
+    df1 = pd.read_csv(PATH + "besmettingen_03102021.csv", sep=";")
+    df2 = pd.read_csv(PATH + "besmettingen.csv", sep=";")
 
     df = pd.concat([df1, df2], ignore_index=True)
 
