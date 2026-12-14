@@ -12,7 +12,7 @@ from sklearn.linear_model import LinearRegression
 FILEPATH_VACCINES = "../data/COVID-19_vaccinatiegraad_per_gemeente_per_week_leeftijd.csv"
 FILEPATH_MUNICIPALITIES_UNTIL_03102021 = "../data/COVID-19_aantallen_gemeente_per_dag_tm_03102021.csv"
 FILEPATH_MUNICIPALITIES_FROM_04102021 = "../data/COVID-19_aantallen_gemeente_per_dag.csv"
-GRAPH_DIR = "../graphs/"
+GRAPH_DIR = "../graphs/vaccinations/"
 
 def read_vac(year):
     filepath = Path(FILEPATH_VACCINES)
