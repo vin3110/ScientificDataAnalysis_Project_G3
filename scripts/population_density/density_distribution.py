@@ -5,9 +5,6 @@ from data_loader import load_municipalities, load_population_density
 from data_processing import match_municipalities, match_values
 
 
-PATH = "../../graphs/population_density/"
-
-
 def main(year=2022):
     # Load and match municipalities.
     municipalities = load_municipalities()
@@ -41,7 +38,7 @@ def main(year=2022):
     plt.title(f"Distribution of population densities ({year})")
     plt.legend()
     plt.tight_layout()
-    plt.savefig(PATH + f"density_distribution_{year}.png", dpi=300)
+    plt.savefig(f"figures/density_distribution_{year}.png", dpi=300)
     plt.show()
 
 
