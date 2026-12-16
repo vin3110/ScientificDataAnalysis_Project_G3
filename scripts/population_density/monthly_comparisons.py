@@ -15,9 +15,6 @@ from data_processing import (
 )
 
 
-PATH = "../../graphs/population_density/"
-
-
 def main(year=2022, top=10):
     municipalities = load_municipalities()
     names, density = load_population_density(year)
@@ -98,7 +95,7 @@ def main(year=2022, top=10):
 
     plt.legend()
     plt.tight_layout()
-    plt.savefig(PATH + f"monthly_comparisons_{year}.png", dpi=300)
+    plt.savefig(f"figures/monthly_comparisons_{year}.png", dpi=300)
     plt.show()
 
 
