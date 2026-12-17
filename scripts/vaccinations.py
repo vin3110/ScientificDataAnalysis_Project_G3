@@ -282,7 +282,7 @@ def regression(df: pd.DataFrame, col: str):
     return *reg.coef_, reg.intercept_
 
 
-def aggr_mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None, bootstrap_coefs=None):
+def aggr_mun_per_vaccinations(df: pd.DataFrame, col: str, year, regr=None, bootstrap_coefs=None):
     valid = {"Infections", "Deaths"}
     if col not in valid:
         raise ValueError(col)
@@ -324,9 +324,9 @@ def aggr_mun_per_vaccinations(df: pd.DataFrame, col: str, regr=None, bootstrap_c
 
     plt.xlabel("Vaccinated population (%)")
     plt.ylabel(col + " per 100,000 inhabitants")
-    plt.title(col + " vs. vaccinations at end of 2021")
+    plt.title(col + " vs. vaccinations at end of " + str(year))
     plt.legend()
-    plt.savefig(GRAPH_DIR + f"vaccinations/aggr_{col.lower()}_vaccinations_end_2021.png")
+    plt.savefig(GRAPH_DIR + f"vaccinations/aggr_{col.lower()}_vaccinations_end_{year}.png")
     plt.show()
 
 
@@ -384,6 +384,81 @@ def aggr_regression_bootstrap(df: pd.DataFrame, rng: np.random.Generator, B: int
     return regs_infs, regs_deaths
 
 
+def weekly(df: pd.DataFrame):
+    # Only views first half of 2021 because the most vaccinations were in that time period
+    cutoff_date = pd.Period("2021-07-01", freq="W")
+    df_cut = df[df["Date"] <= cutoff_date].copy()
+
+    # Correlation coefficients
+    pearson_infections, pearson_deaths = correlations(df_cut)
+
+    print("Infections correlation:", round(pearson_infections, 3))
+
+    print("Deaths correlation:", round(pearson_deaths, 3), "\n")
+
+    # Infections plot and regression model
+    coef, intercept = regression(df_cut, "Infections")
+
+    print("Infections trend line:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}\n")
+
+    mun_per_vaccinations(df_cut, "Infections", (coef, intercept))
+
+    # Deaths plot and regression model
+    coef, intercept = regression(df_cut, "Deaths")
+
+    print("Deaths trend line:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}\n")
+
+    mun_per_vaccinations(df_cut, "Deaths", (coef, intercept))
+
+
+def aggregated(df: pd.DataFrame, rng: np.random.Generator, year):
+# Aggregate weeks
+    df_agg = (
+        df.groupby("Region_name", as_index=False)
+        .agg({
+            "Partly_vaccinated": "last",
+            "Infections_per_100k": "sum",
+            "Deaths_per_100k": "sum"
+        }).copy()
+    )
+
+    # Correlation coefficients
+    pearson_infections, pearson_deaths = correlations(df_agg)
+    ci = aggr_correlation_bootstrap(df_agg, rng, 100)
+
+    print("Aggregated infections correlation:", round(pearson_infections, 3))
+    print("Aggregated infections correlation 95% CI:")
+    print(f"[{ci[0, 0]:.3f}, {ci[1, 0]:.3f}]\n")
+
+    print("Aggregated deaths correlation:", round(pearson_deaths, 3))
+    print("Aggregated deaths correlation 95% CI:")
+    print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]\n")
+
+    # Infections plot and regression model
+    coef, intercept = regression(df_agg, "Infections")
+    regs_infs, regs_deaths = aggr_regression_bootstrap(df_agg, rng, 1000)
+
+    print("Infections LRM parameters:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}")
+    slope_ci = np.quantile(regs_infs, [0.025, 0.975], axis=0)[:, 0]
+    print(f"slope CI: [{slope_ci[0]:.2f}, {slope_ci[1]:.2f}]\n")
+    aggr_mun_per_vaccinations(df_agg, "Infections", year, (coef, intercept), regs_infs)
+
+    # Deaths plot and regression model
+    coef, intercept = regression(df_agg, "Deaths")
+    print("Deaths LRM parameters:")
+    print(f"slope: {coef:.3f}")
+    print(f"intercept: {intercept:.3f}")
+    slope_ci = np.quantile(regs_deaths, [0.025, 0.975], axis=0)[:, 0]
+    print(f"slope CI: [{slope_ci[0]:.2f}, {slope_ci[1]:.2f}]")
+    aggr_mun_per_vaccinations(df_agg, "Deaths", year, (coef, intercept), regs_deaths)
+
+
 def main():
     rng = np.random.default_rng(1284)
     year = 2021
@@ -404,78 +479,11 @@ def main():
     mun_per_week(df_mun, year, "Infections")
     mun_per_week(df_mun, year, "Deaths")
 
-    if year > 2021:
-        exit()
-    # Only views first half of 2021 because the most vaccinations were in that time period
-    cutoff_date = pd.Period("2021-07-01", freq="W")
-    df_all_cut = df_all[df_all["Date"] <= cutoff_date].copy()
+    if year == 2021:
+        # Only views first half of 2021 because the most vaccinations were in that time period
+        weekly(df_all)
 
-    # Correlation coefficients
-    pearson_infections, pearson_deaths = correlations(df_all_cut)
-
-    print("Infections correlation:", round(pearson_infections, 3))
-
-    print("Deaths correlation:", round(pearson_deaths, 3), "\n")
-
-    # Infections plot and regression model
-    coef, intercept = regression(df_all_cut, "Infections")
-
-    print("Infections trend line:")
-    print(f"slope: {coef:.3f}")
-    print(f"intercept: {intercept:.3f}\n")
-
-    mun_per_vaccinations(df_all_cut, "Infections", (coef, intercept))
-
-    # Deaths plot and regression model
-    coef, intercept = regression(df_all_cut, "Deaths")
-
-    print("Deaths trend line:")
-    print(f"slope: {coef:.3f}")
-    print(f"intercept: {intercept:.3f}\n")
-
-    mun_per_vaccinations(df_all_cut, "Deaths", (coef, intercept))
-
-    # Aggregate weeks
-    df_all_agg = (
-        df_all.groupby("Region_name", as_index=False)
-        .agg({
-            "Partly_vaccinated": "last",
-            "Infections_per_100k": "sum",
-            "Deaths_per_100k": "sum"
-        }).copy()
-    )
-
-    # Correlation coefficients
-    pearson_infections, pearson_deaths = correlations(df_all_agg)
-    ci = aggr_correlation_bootstrap(df_all_agg, rng, 100)
-
-    print("Aggregated infections correlation:", round(pearson_infections, 3))
-    print("Aggregated infections correlation 95% CI:")
-    print(f"[{ci[0, 0]:.3f}, {ci[1, 0]:.3f}]\n")
-
-    print("Aggregated deaths correlation:", round(pearson_deaths, 3))
-    print("Aggregated deaths correlation 95% CI:")
-    print(f"[{ci[0, 1]:.3f}, {ci[1, 1]:.3f}]\n")
-
-    # Infections plot and regression model
-    coef, intercept = regression(df_all_agg, "Infections")
-    regs_infs, regs_deaths = aggr_regression_bootstrap(df_all_agg, rng, 1000)
-
-    print("Infections LRM parameters:")
-    print(f"slope: {coef:.3f}")
-    print(f"intercept: {intercept:.3f}")
-    slope_ci = np.quantile(regs_infs, [0.025, 0.975], axis=0)[:, 0]
-    print(f"slope CI: [{slope_ci[0]:.2f}, {slope_ci[1]:.2f}]\n")
-    aggr_mun_per_vaccinations(df_all_agg, "Infections", (coef, intercept), regs_infs)
-
-    # Deaths plot and regression model
-    coef, intercept = regression(df_all_agg, "Deaths")
-    print("Deaths LRM parameters:")
-    print(f"slope: {coef:.3f}")
-    print(f"intercept: {intercept:.3f}")
-    slope_ci = np.quantile(regs_deaths, [0.025, 0.975], axis=0)[:, 0]
-    print(f"slope CI: [{slope_ci[0]:.2f}, {slope_ci[1]:.2f}]")
-    aggr_mun_per_vaccinations(df_all_agg, "Deaths", (coef, intercept), regs_deaths)
+    aggregated(df_all, rng, year)
 
 
 if __name__ == "__main__":
