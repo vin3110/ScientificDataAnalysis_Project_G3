@@ -26,7 +26,8 @@ def read_vac(year):
         "Region_name",
         "Coverage_primary_partly", # At least one vaccination
         "Coverage_primary_completed", # Completed basic series of vaccinations
-        "Coverage_repeat_vaccination_autumn_round" # Repeated vaccinations
+        "Coverage_repeat_vaccination_autumn_round", # Repeated vaccinations
+        "Age_group"
     ]
 
     dtypes = {
@@ -36,7 +37,8 @@ def read_vac(year):
         "Region_name": "str",
         "Coverage_primary_partly": "str",
         "Coverage_primary_completed": "str",
-        "Coverage_repeat_vaccination_autumn_round": "str"
+        "Coverage_repeat_vaccination_autumn_round": "str",
+        "Age_group": "str"
     }
 
     df = pd.read_csv(filepath, sep=";", usecols=cols_vac, dtype=dtypes, parse_dates=["Date_of_statistics"])
@@ -47,6 +49,9 @@ def read_vac(year):
 
     # Select year
     df = df[df["Date_of_statistics"].dt.year == year]
+
+    # Select all age groups
+    df = df[df["Age_group"] == "12+"]
 
     # Convert datetime to week numbers
     df["Date"] = df["Date_of_statistics"].dt.to_period("W")
@@ -69,30 +74,22 @@ def read_vac(year):
         .astype(float)
     )
 
-    # Combine age groups
-    df["Partly_vaccinated"] = df["Coverage_primary_partly"] * df["Populatie"] / 100
-    df["Fully_vaccinated"] = df["Coverage_primary_completed"] * df["Populatie"] / 100
-    df["Extra_vaccinated"] = df["Coverage_repeat_vaccination_autumn_round"] * df["Populatie"] / 100
+    # Rename and select relevant columns
+    df = df.rename(columns={
+        "Populatie": "Population",
+        "Coverage_primary_partly": "Partly_vaccinated",
+        "Coverage_primary_completed": "Fully_vaccinated",
+        "Coverage_repeat_vaccination_autumn_round": "Extra_vaccinated"
+    })
 
-    df = (
-        df.groupby(["Region_name", "Date"])
-        .agg(
-            Population=("Populatie", "sum"),
-            Partly_vaccinated=("Partly_vaccinated", lambda x: x.sum(min_count=4)),
-            Fully_vaccinated=("Fully_vaccinated", lambda x: x.sum(min_count=4)),
-            Extra_vaccinated=("Extra_vaccinated", lambda x: x.sum(min_count=4))
-        )
-        .reset_index()
-    )
-
-    percent_cols = [
+    df = df[[
+        "Region_name",
+        "Date",
+        "Population",
         "Partly_vaccinated",
         "Fully_vaccinated",
         "Extra_vaccinated"
-    ]
-
-    for col in percent_cols:
-        df[col] = df[col] / df["Population"] * 100
+    ]]
 
     # Drop NaN rows
     df = df.dropna()
@@ -461,7 +458,7 @@ def aggregated(df: pd.DataFrame, rng: np.random.Generator, year):
 
 def main():
     rng = np.random.default_rng(1284)
-    year = 2021
+    year = 2022
 
     df_vac = read_vac(year)
     df_mun = read_mun(df_vac, year)
