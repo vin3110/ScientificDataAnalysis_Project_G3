@@ -11,3 +11,6 @@ All:
 
 Vaccinations:
 - https://data.rivm.nl/covid-19/COVID-19_vaccinatiegraad_per_gemeente_per_week_leeftijd.csv
+
+Presentation:
+- https://docs.google.com/presentation/d/1XgJGX00fpX4d9Vzs_u3mDFIE2kyalfFuSAmQeFSfzy8
