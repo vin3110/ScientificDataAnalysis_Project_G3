@@ -15,7 +15,7 @@ from data_processing import (
 )
 
 
-def main(year=2022, top=10):
+def main(year=2021, top=10):
     municipalities = load_municipalities()
     names, density = load_population_density(year)
 

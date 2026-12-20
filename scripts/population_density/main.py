@@ -11,6 +11,7 @@ import monthly_comparisons
 import outlier_analysis
 import vaccination_correlation_monthly
 import multiple_regression
+import multiple_regression_deaths
 
 
 def main():
@@ -37,6 +38,7 @@ def main():
     # Adjusted analysis.
     vaccination_correlation_monthly.main(year)
     multiple_regression.main(year)
+    multiple_regression_deaths.main(year)
 
 
 if __name__ == "__main__":

@@ -121,23 +121,28 @@ def load_vaccination(year):
     return municipalities, vaccination
 
 
-def load_income():
-    df = pd.read_excel(
-        "data/2022VanWonen.xlsx",
-        sheet_name="Tabel 2",
-        header=None,
-        usecols="A:D",
+def load_income(year):
+    df = pd.read_csv(
+        "data/70072ned_SelectieZonderStatSymbol_20261201115800.csv",
+        sep=";",
+        decimal=",",
     )
 
-    df.columns = ["code", "municipality", "total", "income"]
+    column = (
+        "Inkomen en vermogen/"
+        "Inkomen van particuliere huishoudens/"
+        "Gemiddeld gestandaardiseerd inkomen/"
+        "Particuliere huishoudens excl. studenten (1 000 euro)"
+    )
 
-    df = df[df["code"].astype(str).str.fullmatch(r"GM\d{4}")].copy()
-    df["income"] = pd.to_numeric(df["income"], errors="coerce")
-    df = df.dropna(subset=["municipality", "income"])
-    df = df[df["income"].between(0, 100)]
+    df = df[df["Perioden"] == year].copy()
 
-    municipalities = df["municipality"].str.strip().to_numpy()
-    income = df["income"].to_numpy()
+    df[column] = pd.to_numeric(df[column], errors="coerce")
+    df = df.dropna(subset=["Regio's", column])
+    df = df[df[column] > 0]
+
+    municipalities = df["Regio's"].str.strip().to_numpy()
+    income = df[column].to_numpy()
 
     return municipalities, income
 

@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.stats import pearsonr, spearmanr, linregress
+from scipy.stats import pearsonr, spearmanr, linregress, t
 
 from data_loader import (
     load_municipalities,
@@ -48,6 +48,8 @@ def main(year=2022):
 
     ci = pearson.confidence_interval(0.95)
     r_squared = regression.rvalue**2
+    t_critical = t.ppf(0.975, len(density) - 2)
+    slope_ci = t_critical * regression.stderr
 
     # Print statistical results.
     print(f"Municipalities: {len(density)}")
@@ -57,11 +59,25 @@ def main(year=2022):
     print(f"Spearman correlation: {spearman.statistic:.3f}")
     print(f"Spearman p-value: {spearman.pvalue:.3e}")
     print(f"Regression slope: {regression.slope:.3f}")
+    print(
+        f"Slope 95% CI: [{regression.slope - slope_ci:.3f}, {regression.slope + slope_ci:.3f}]"
+    )
     print(f"R²: {r_squared:.3f}")
 
     # Regression line.
-    x = np.array([density.min(), density.max()])
+    x = np.linspace(density.min(), density.max(), 200)
     y = regression.slope * x + regression.intercept
+
+    # Calculate confidence band.
+    residuals = infection_rate - (
+        regression.slope * density + regression.intercept
+    )
+    residual_std = np.sqrt(np.sum(residuals**2) / (len(density) - 2))
+    standard_error = residual_std * np.sqrt(
+        1 / len(density)
+        + (x - density.mean()) ** 2 / np.sum((density - density.mean()) ** 2)
+    )
+    confidence_band = t_critical * standard_error
 
     # Plot results.
     plt.figure()
@@ -72,10 +88,20 @@ def main(year=2022):
         color="red",
         label=(
             f"Pearson r = {pearson.statistic:.3f}\n"
+            f"95% CI = [{ci.low:.3f}, {ci.high:.3f}]\n"
             f"Spearman rho = {spearman.statistic:.3f}\n"
             f"R² = {r_squared:.3f}\n"
             f"Pearson p = {pearson.pvalue:.3e}"
         ),
+    )
+
+    plt.fill_between(
+        x,
+        y - confidence_band,
+        y + confidence_band,
+        color="red",
+        alpha=0.15,
+        label="95% confidence band",
     )
 
     plt.xlabel("Population density (inhabitants/km²)")

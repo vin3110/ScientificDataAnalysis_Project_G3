@@ -54,14 +54,14 @@ def multiple_regression(X, y):
     return coefficients, p_values, margin, r_squared, adjusted_r_squared
 
 
-def main(year=2021):
+def main(year=2022):
     # Load data.
     municipalities = load_municipalities()
     density_names, density = load_population_density(year)
     population_names, population = load_population(year)
     infection_names, infections = load_infections(year)
     vaccination_names, vaccination = load_vaccination(year)
-    income_names, income = load_income()
+    income_names, income = load_income(year)
     age_names, age = load_age(year)
 
     # Match municipalities.
@@ -125,7 +125,7 @@ def main(year=2021):
         "Intercept",
         "Density (+1000/km²)",
         "Vaccination (+10 pp)",
-        "Low-income households (+10 pp)",
+        "Household income (+€10,000)",
         "Age 0-14 (+10 pp)",
         "Age 15-24 (+10 pp)",
         "Age 45-64 (+10 pp)",
@@ -177,4 +177,5 @@ def main(year=2021):
 
 
 if __name__ == "__main__":
-    main()
+    main(2021)
+    main(2022)
