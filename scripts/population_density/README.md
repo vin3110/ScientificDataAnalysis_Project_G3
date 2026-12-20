@@ -1,0 +1,1 @@
+Move data directory from root to this subdirectory and run main.py
